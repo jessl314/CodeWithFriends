@@ -2,10 +2,13 @@ package com.codewithfriends.controller;
 
 import com.codewithfriends.dto.TextOp;
 import com.codewithfriends.util.WorkspaceDefaults;
+import com.codewithfriends.util.OperationalTransform;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.util.HashMap;
+import java.util.Map;
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -14,6 +17,7 @@ public class CodeEditorController {
 
     private static final String KEY_PREFIX = "workspace:";
     private final StringRedisTemplate redis;
+    private final Map<String, TextOp> fileTypeLastOp = new HashMap<>();
 
     public CodeEditorController(StringRedisTemplate redis) {
         this.redis = redis;
@@ -27,13 +31,21 @@ public class CodeEditorController {
     @SendTo("/topic/workspace")
     public TextOp handleCodeUpdate(TextOp incomingOp) {
         String key = KEY_PREFIX + incomingOp.getType();
-        // based on the workspace:file get the full file string
+        // based on the workspace:filetype get the full file string/content
         String current = redis.opsForValue().get(key);
         if (current == null) {
             current = WorkspaceDefaults.forType(incomingOp.getType());
         }
-        redis.opsForValue().set(key, applyOp(current, incomingOp));
-        return incomingOp;
+        // check for insert collision and transform incoming operation index is needed
+        TextOp last = fileTypeLastOp.get(incomingOp.getType());
+        TextOp toApply = incomingOp;
+        if (last != null && last.getSenderId() != null && !last.getSenderId().equals(incomingOp.getSenderId())) {
+            toApply = OperationalTransform.transform(incomingOp, last);
+        }
+        // set the correct character indices in the file string in redis cache
+        redis.opsForValue().set(key, applyOp(current, toApply));
+        fileTypeLastOp.put(incomingOp.getType(), toApply);
+        return toApply;
     }
     /**
      * apply insert or delete operation to the content requested. keeps shared notepad in sync between users
