@@ -11,6 +11,9 @@ public class TextOp {
     private String text;
     private int length;
     private String senderId;
+    // file version number, to track collisions based on the past file content
+    private int baseRevision;
+    private int revision;
 
     public TextOp() {}
 
@@ -46,4 +49,8 @@ public class TextOp {
     public void setLength(int length) { this.length = length; }
     public String getSenderId() { return senderId; }
     public void setSenderId(String senderId) { this.senderId = senderId; }
+    public int getBaseRevision() { return baseRevision; }
+    public void setBaseRevision(int baseRevision) { this.baseRevision = baseRevision; }
+    public int getRevision() { return revision; }
+    public void setRevision(int revision) { this.revision = revision; }
 }

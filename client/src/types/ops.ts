@@ -4,6 +4,8 @@ export type InsertOp = {
     index: number;
     text: string;
     senderId: string;
+    baseRevision: number;
+    revision?: number; 
 };
 
 export type DeleteOp = {
@@ -12,6 +14,8 @@ export type DeleteOp = {
     index: number;
     length: number;
     senderId: string;
+    baseRevision: number;
+    revision?: number; 
 };
 
 export type TextOp = InsertOp | DeleteOp;
