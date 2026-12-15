@@ -11,8 +11,9 @@ public class TextOp {
     private String text;
     private int length;
     private String senderId;
-    // file version number, to track collisions based on the past file content
+    // last file version revision number
     private int baseRevision;
+    // the new revision
     private int revision;
 
     public TextOp() {}

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -17,7 +19,7 @@ public class CodeEditorController {
 
     private static final String KEY_PREFIX = "workspace:";
     private final StringRedisTemplate redis;
-    private final Map<String, TextOp> fileTypeLastOp = new HashMap<>();
+    private final Map<String, List<TextOp>> opsByFileType = new HashMap<>();
 
     public CodeEditorController(StringRedisTemplate redis) {
         this.redis = redis;
@@ -37,14 +39,27 @@ public class CodeEditorController {
             current = WorkspaceDefaults.forType(incomingOp.getType());
         }
         // check for insert collision and transform incoming operation index is needed
-        TextOp last = fileTypeLastOp.get(incomingOp.getType());
+        // get the file type for the incoming operation
+        // if the file does not exist (1st op on that file), create and store it, give new log
+        List<TextOp> log = opsByFileType.computeIfAbsent(
+            incomingOp.getType(), 
+            type -> new ArrayList<>()
+        );
+
         TextOp toApply = incomingOp;
-        if (last != null && last.getSenderId() != null && !last.getSenderId().equals(incomingOp.getSenderId())) {
-            toApply = OperationalTransform.transform(incomingOp, last);
+        // current file was edited after the client's last revision
+        for (TextOp accepted : log) {
+            // operation client has not seen
+            if(accepted.getRevision() > incomingOp.getBaseRevision()) {
+                toApply = OperationalTransform.transform(toApply, accepted);
+            }
         }
+        int newRevision = log.size() + 1;
+        toApply.setBaseRevision(incomingOp.getBaseRevision());
+        toApply.setRevision(newRevision);
         // set the correct character indices in the file string in redis cache
         redis.opsForValue().set(key, applyOp(current, toApply));
-        fileTypeLastOp.put(incomingOp.getType(), toApply);
+        log.add(toApply);
         return toApply;
     }
     /**

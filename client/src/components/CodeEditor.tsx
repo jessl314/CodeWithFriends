@@ -53,6 +53,11 @@ export default function CodeEditor() {
     const editorRefs = useRef<Record<string, any>>({});
     const monacoRef = useRef<any>(null);
     const pendingOpsRef = useRef<TextOp[]>([]);
+    const revisionByFileRef = useRef<Record<string, number>>({
+        html: 0,
+        css: 0,
+        javascript: 0,
+    });
 
     const updateFileContent = (fileId: string, content: string) => {
         setFiles((prev) => {
@@ -74,6 +79,8 @@ export default function CodeEditor() {
             body: JSON.stringify(op),
         });
         pendingOpsRef.current.push(op)
+        // if server sent a new version for file op.type, save it else leave the old revision number
+        revisionByFileRef.current[op.type] = op.revision ?? revisionByFileRef.current[op.type];
     };
 
     const handleEditorMount = (fileId: string) => (editor: any, monaco: any) => {
@@ -97,6 +104,7 @@ export default function CodeEditor() {
                         index,
                         length: deletedLength,
                         senderId: clientIdRef.current,
+                        baseRevision: revisionByFileRef.current[fileId] ?? 0
                     });
                 }
                 if (insertedText) {
@@ -106,6 +114,7 @@ export default function CodeEditor() {
                         index,
                         text: insertedText,
                         senderId: clientIdRef.current,
+                        baseRevision: revisionByFileRef.current[fileId] ?? 0
                     });
                 }
             }
