@@ -79,8 +79,6 @@ export default function CodeEditor() {
             body: JSON.stringify(op),
         });
         pendingOpsRef.current.push(op)
-        // if server sent a new version for file op.type, save it else leave the old revision number
-        revisionByFileRef.current[op.type] = op.revision ?? revisionByFileRef.current[op.type];
     };
 
     const handleEditorMount = (fileId: string) => (editor: any, monaco: any) => {
@@ -167,6 +165,8 @@ export default function CodeEditor() {
             client.subscribe("/topic/workspace", (message) => {
                 if (!message.body) return;
                 const op: TextOp = JSON.parse(message.body);
+                // if server sent a new version for file op.type, save it else leave the old revision number
+                revisionByFileRef.current[op.type] = op.revision ?? revisionByFileRef.current[op.type];
                 // if this is the client's own message, remove from pending operations
                 if (op.senderId === clientIdRef.current) {
                     pendingOpsRef.current.shift();
