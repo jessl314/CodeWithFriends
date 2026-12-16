@@ -1,6 +1,11 @@
 # CodeWithFriends
 
 
+### Compilation (Development)
+
+cd server
+.\mvnw.cmd compile
+
 ### How to Run (Development)
 
 frontend:
@@ -13,6 +18,8 @@ cd server
 
 to test multiple tabs copy localhost url in multiple tabs:
 http://localhost:5174/
+
+
 
 
 # run redis locally

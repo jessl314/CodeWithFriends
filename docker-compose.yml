@@ -35,6 +35,18 @@ services:
       - server
     networks:
       - cwf-network
+  # 4. Local Docker Postgres Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: cwf-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: codewithfriends
+      POSTGRES_USER: cwf
+      POSTGRES_PASSWORD: cwf
+    networks:
+      - cwf-network
 
 networks:
   cwf-network:

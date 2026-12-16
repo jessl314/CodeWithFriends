@@ -2,10 +2,13 @@ package com.codewithfriends.controller;
 
 import com.codewithfriends.dto.TextOp;
 import com.codewithfriends.util.WorkspaceDefaults;
+import com.codewithfriends.service.WorkspaceHistory;
+import com.codewithfriends.util.OperationalTransform;
+
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.List;
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -14,9 +17,11 @@ public class CodeEditorController {
 
     private static final String KEY_PREFIX = "workspace:";
     private final StringRedisTemplate redis;
+    private final WorkspaceHistory history;
 
-    public CodeEditorController(StringRedisTemplate redis) {
+    public CodeEditorController(StringRedisTemplate redis, WorkspaceHistory history) {
         this.redis = redis;
+        this.history = history;
     }
     /**
      * store updated code after micro-operation into Redis
@@ -27,13 +32,30 @@ public class CodeEditorController {
     @SendTo("/topic/workspace")
     public TextOp handleCodeUpdate(TextOp incomingOp) {
         String key = KEY_PREFIX + incomingOp.getType();
-        // based on the workspace:file get the full file string
+        // based on the workspace:filetype get the full file string/content
         String current = redis.opsForValue().get(key);
         if (current == null) {
             current = WorkspaceDefaults.forType(incomingOp.getType());
         }
-        redis.opsForValue().set(key, applyOp(current, incomingOp));
-        return incomingOp;
+        // check for insert collision and transform incoming operation index is needed
+        // get the file type for the incoming operation
+        // if the file does not exist (1st op on that file), create and store it, give new log
+        List<TextOp> log = history.logForFile(incomingOp.getType());
+        TextOp toApply = incomingOp;
+        // current file was edited after the client's last revision
+        for (TextOp accepted : log) {
+            // operation client has not seen
+            if(accepted.getRevision() > incomingOp.getBaseRevision()) {
+                toApply = OperationalTransform.transform(toApply, accepted);
+            }
+        }
+        int newRevision = log.size() + 1;
+        toApply.setBaseRevision(incomingOp.getBaseRevision());
+        toApply.setRevision(newRevision);
+        // set the correct character indices in the file string in redis cache
+        redis.opsForValue().set(key, applyOp(current, toApply));
+        log.add(toApply);
+        return toApply;
     }
     /**
      * apply insert or delete operation to the content requested. keeps shared notepad in sync between users

@@ -8,7 +8,7 @@ import EditorPane, {
     type MonacoLanguage,
     type WorkspaceFile,
 } from "./EditorPane";
-import { applyOp, type TextOp } from "../types/ops";
+import { applyOp, transform, type TextOp } from "../types/ops";
 
 const INITIAL_FILES: WorkspaceFile[] = [
     {
@@ -49,14 +49,25 @@ export default function CodeEditor() {
     const filesRef = useRef(files);
     filesRef.current = files;
 
+    // creates real objects in memory that are used by reference here
     const editorRefs = useRef<Record<string, any>>({});
     const monacoRef = useRef<any>(null);
+    const pendingOpsRef = useRef<TextOp[]>([]);
+    const revisionByFileRef = useRef<Record<string, number>>({
+        html: 0,
+        css: 0,
+        javascript: 0,
+    });
 
     const updateFileContent = (fileId: string, content: string) => {
         setFiles((prev) => {
             const current = prev.find((file) => file.id === fileId);
             if (current?.content === content) return prev;
-            return prev.map((file) => (file.id === fileId ? { ...file, content } : file));
+            const next = prev.map((file) =>
+                file.id === fileId ? { ...file, content } : file
+            );
+            filesRef.current = next;  // immediately, not on next render
+            return next;
         });
     };
 
@@ -67,6 +78,7 @@ export default function CodeEditor() {
             destination: "/app/update-code",
             body: JSON.stringify(op),
         });
+        pendingOpsRef.current.push(op)
     };
 
     const handleEditorMount = (fileId: string) => (editor: any, monaco: any) => {
@@ -90,6 +102,7 @@ export default function CodeEditor() {
                         index,
                         length: deletedLength,
                         senderId: clientIdRef.current,
+                        baseRevision: revisionByFileRef.current[fileId] ?? 0
                     });
                 }
                 if (insertedText) {
@@ -99,6 +112,7 @@ export default function CodeEditor() {
                         index,
                         text: insertedText,
                         senderId: clientIdRef.current,
+                        baseRevision: revisionByFileRef.current[fileId] ?? 0
                     });
                 }
             }
@@ -107,11 +121,16 @@ export default function CodeEditor() {
 
     const applyRemoteOp = (op: TextOp) => {
         if (op.kind !== "insert" && op.kind !== "delete") return;
-
+        let toApply = op;
+        for (const pending of pendingOpsRef.current) {
+            if (pending.type !== op.type) continue;
+            toApply = transform(toApply, pending);
+        }
+        // find the file, and update the contents with the remote operation
         isIncomingUpdateRef.current = true;
         const current =
             filesRef.current.find((file) => file.id === op.type)?.content ?? "";
-        updateFileContent(op.type, applyOp(current, op));
+        updateFileContent(op.type, applyOp(current, toApply));
         setTimeout(() => {
             isIncomingUpdateRef.current = false;
         }, 50);
@@ -132,15 +151,25 @@ export default function CodeEditor() {
             html: string;
             css: string;
             javascript: string;
+            htmlRevision: number;
+            cssRevision: number;
+            javascriptRevision: number;
         }) => {
+            revisionByFileRef.current = {
+                html: snapshot.htmlRevision,
+                css: snapshot.cssRevision,
+                javascript: snapshot.javascriptRevision
+            };
             isIncomingUpdateRef.current = true;
-            setFiles((prev) => 
-                prev.map((file) => ({
+            // load latest saved file documents to editor
+            setFiles((prev) => {
+                const next = prev.map((file) => ({
                 ...file,
                 content: snapshot[file.id as "html" | "css" | "javascript"] ?? file.content
-
-                }))
-            );
+                }));
+                filesRef.current = next;
+                return next;
+            });
             setTimeout(() => {
                 isIncomingUpdateRef.current = false;
             }, 50);
@@ -151,7 +180,14 @@ export default function CodeEditor() {
             client.subscribe("/topic/workspace", (message) => {
                 if (!message.body) return;
                 const op: TextOp = JSON.parse(message.body);
-                if (op.senderId === clientIdRef.current) return;
+                // if server sent a new version for file op.type, save it else leave the old revision number
+                revisionByFileRef.current[op.type] = op.revision ?? revisionByFileRef.current[op.type];
+                // if this is the client's own message, remove from pending operations
+                if (op.senderId === clientIdRef.current) {
+                    pendingOpsRef.current.shift();
+                    return;
+                }
+                // the operation comes from another user
                 applyRemoteOp(op);
             });
             setHydrated(true);
