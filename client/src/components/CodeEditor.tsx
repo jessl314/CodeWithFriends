@@ -8,7 +8,7 @@ import EditorPane, {
     type MonacoLanguage,
     type WorkspaceFile,
 } from "./EditorPane";
-import { applyOp, transformInsertInsert, type TextOp } from "../types/ops";
+import { applyOp, transform, type TextOp } from "../types/ops";
 
 const INITIAL_FILES: WorkspaceFile[] = [
     {
@@ -124,7 +124,7 @@ export default function CodeEditor() {
         let toApply = op;
         for (const pending of pendingOpsRef.current) {
             if (pending.type !== op.type) continue;
-            toApply = transformInsertInsert(toApply, pending);
+            toApply = transform(toApply, pending);
         }
         // find the file, and update the contents with the remote operation
         isIncomingUpdateRef.current = true;
@@ -161,13 +161,15 @@ export default function CodeEditor() {
                 javascript: snapshot.javascriptRevision
             };
             isIncomingUpdateRef.current = true;
-            setFiles((prev) => 
-                prev.map((file) => ({
+            // load latest saved file documents to editor
+            setFiles((prev) => {
+                const next = prev.map((file) => ({
                 ...file,
                 content: snapshot[file.id as "html" | "css" | "javascript"] ?? file.content
-
-                }))
-            );
+                }));
+                filesRef.current = next;
+                return next;
+            });
             setTimeout(() => {
                 isIncomingUpdateRef.current = false;
             }, 50);
