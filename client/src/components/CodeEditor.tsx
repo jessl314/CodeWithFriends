@@ -121,11 +121,16 @@ export default function CodeEditor() {
 
     const applyRemoteOp = (op: TextOp) => {
         if (op.kind !== "insert" && op.kind !== "delete") return;
+        let toApply = op;
+        for (const pending of pendingOpsRef.current) {
+            if (pending.type !== op.type) continue;
+            toApply = transformInsertInsert(toApply, pending);
+        }
         // find the file, and update the contents with the remote operation
         isIncomingUpdateRef.current = true;
         const current =
             filesRef.current.find((file) => file.id === op.type)?.content ?? "";
-        updateFileContent(op.type, applyOp(current, op));
+        updateFileContent(op.type, applyOp(current, toApply));
         setTimeout(() => {
             isIncomingUpdateRef.current = false;
         }, 50);
