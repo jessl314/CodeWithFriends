@@ -146,7 +146,15 @@ export default function CodeEditor() {
             html: string;
             css: string;
             javascript: string;
+            htmlRevision: number;
+            cssRevision: number;
+            javascriptRevision: number;
         }) => {
+            revisionByFileRef.current = {
+                html: snapshot.htmlRevision,
+                css: snapshot.cssRevision,
+                javascript: snapshot.javascriptRevision
+            };
             isIncomingUpdateRef.current = true;
             setFiles((prev) => 
                 prev.map((file) => ({

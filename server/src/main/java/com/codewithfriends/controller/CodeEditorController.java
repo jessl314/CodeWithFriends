@@ -2,15 +2,13 @@ package com.codewithfriends.controller;
 
 import com.codewithfriends.dto.TextOp;
 import com.codewithfriends.util.WorkspaceDefaults;
+import com.codewithfriends.service.WorkspaceHistory;
 import com.codewithfriends.util.OperationalTransform;
+
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
-import org.springframework.beans.factory.annotation.Autowired;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
-import java.util.ArrayList;
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -19,10 +17,11 @@ public class CodeEditorController {
 
     private static final String KEY_PREFIX = "workspace:";
     private final StringRedisTemplate redis;
-    private final Map<String, List<TextOp>> opsByFileType = new HashMap<>();
+    private final WorkspaceHistory history;
 
-    public CodeEditorController(StringRedisTemplate redis) {
+    public CodeEditorController(StringRedisTemplate redis, WorkspaceHistory history) {
         this.redis = redis;
+        this.history = history;
     }
     /**
      * store updated code after micro-operation into Redis
@@ -41,11 +40,7 @@ public class CodeEditorController {
         // check for insert collision and transform incoming operation index is needed
         // get the file type for the incoming operation
         // if the file does not exist (1st op on that file), create and store it, give new log
-        List<TextOp> log = opsByFileType.computeIfAbsent(
-            incomingOp.getType(), 
-            type -> new ArrayList<>()
-        );
-
+        List<TextOp> log = history.logForFile(incomingOp.getType());
         TextOp toApply = incomingOp;
         // current file was edited after the client's last revision
         for (TextOp accepted : log) {
