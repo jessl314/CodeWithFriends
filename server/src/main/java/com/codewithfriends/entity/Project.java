@@ -20,10 +20,10 @@ public class Project {
 
     public Project() {}
 
-    public UUID getId() { return id };
-    public void setId(UUID id) { this.id = id };
-    public String getName() { return name };
-    public void setName(String name) { this.name = name };
-    public AppUser getOwner() { return owner };
-    public void setOwner(AppUser owner) { this.owner = owner};
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public AppUser getOwner() { return owner; }
+    public void setOwner(AppUser owner) { this.owner = owner; }
 }
