@@ -12,6 +12,12 @@ import com.codewithfriends.repository.ProjectFileRepository;
 import org.springframework.web.bind.annotation.PathVariable;
 import java.util.UUID;
 
+/*
+loads workspace (Redis first, Postgres if Redis empty)
+loads all data (fetches all documents) needed from database
+uses REST
+*/
+
 // cross origin required so vite (port 5174/5173) can fetch port 8080
 @RestController
 @CrossOrigin(originPatterns = "*")
