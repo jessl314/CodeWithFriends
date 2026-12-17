@@ -9,8 +9,16 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 import java.util.List;
+import java.util.UUID;
+import org.springframework.messaging.handler.annotation.DestinationVariable;
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
+
+/* 
+handles live operations: when a user types, the server transforms the data, writes it to Redis, and publishes/broadcasts it to everyone subscribed to a specified project. keeps project users in sync.
+
+uses STOMP
+*/
 
 @Controller
 public class CodeEditorController {
@@ -28,10 +36,10 @@ public class CodeEditorController {
      * @param incomingOp incoming micro-operation
      * @return micro-operation object 
      */
-    @MessageMapping("/update-code")
-    @SendTo("/topic/workspace")
-    public TextOp handleCodeUpdate(TextOp incomingOp) {
-        String key = KEY_PREFIX + incomingOp.getType();
+    @MessageMapping("/project/{projectId}/update-code")
+    @SendTo("/topic/project/{projectId}")
+    public TextOp handleCodeUpdate(@DestinationVariable UUID projectId, TextOp incomingOp) {
+        String key = KEY_PREFIX + projectId + ":" + incomingOp.getType();
         // based on the workspace:filetype get the full file string/content
         String current = redis.opsForValue().get(key);
         if (current == null) {
@@ -40,7 +48,7 @@ public class CodeEditorController {
         // check for insert collision and transform incoming operation index is needed
         // get the file type for the incoming operation
         // if the file does not exist (1st op on that file), create and store it, give new log
-        List<TextOp> log = history.logForFile(incomingOp.getType());
+        List<TextOp> log = history.logForFile(projectId + ":" + incomingOp.getType());
         TextOp toApply = incomingOp;
         // current file was edited after the client's last revision
         for (TextOp accepted : log) {

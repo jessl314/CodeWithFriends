@@ -77,7 +77,7 @@ export default function CodeEditor() {
         if (isIncomingUpdateRef.current) return;
         if (!stompClientRef.current?.connected) return;
         stompClientRef.current.publish({
-            destination: "/app/update-code",
+            destination: `/app/project/${TEST_PROJECT_ID}/update-code`,
             body: JSON.stringify(op),
         });
         pendingOpsRef.current.push(op)
@@ -179,7 +179,7 @@ export default function CodeEditor() {
 
         client.onConnect = () => {
             console.log("Connected to Spring Boot WebSockets!");
-            client.subscribe("/topic/workspace", (message) => {
+            client.subscribe(`/topic/project/${TEST_PROJECT_ID}`, (message) => {
                 if (!message.body) return;
                 const op: TextOp = JSON.parse(message.body);
                 // if server sent a new version for file op.type, save it else leave the old revision number
