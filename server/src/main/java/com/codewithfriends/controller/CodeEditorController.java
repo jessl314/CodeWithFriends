@@ -4,6 +4,7 @@ import com.codewithfriends.dto.TextOp;
 import com.codewithfriends.util.WorkspaceDefaults;
 import com.codewithfriends.service.WorkspaceHistory;
 import com.codewithfriends.util.OperationalTransform;
+import com.codewithfriends.repository.ProjectFileRepository;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Controller;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
+import org.springframework.transaction.annotation.Transactional;
+
 // Spring Data Redis Imports 
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -26,10 +29,12 @@ public class CodeEditorController {
     private static final String KEY_PREFIX = "workspace:";
     private final StringRedisTemplate redis;
     private final WorkspaceHistory history;
+    private final ProjectFileRepository files;
 
-    public CodeEditorController(StringRedisTemplate redis, WorkspaceHistory history) {
+    public CodeEditorController(StringRedisTemplate redis, WorkspaceHistory history, ProjectFileRepository files) {
         this.redis = redis;
         this.history = history;
+        this.files = files;
     }
     /**
      * store updated code after micro-operation into Redis
@@ -38,12 +43,16 @@ public class CodeEditorController {
      */
     @MessageMapping("/project/{projectId}/update-code")
     @SendTo("/topic/project/{projectId}")
+    @Transactional
     public TextOp handleCodeUpdate(@DestinationVariable UUID projectId, TextOp incomingOp) {
         String key = KEY_PREFIX + projectId + ":" + incomingOp.getType();
         // based on the workspace:filetype get the full file string/content
+        System.out.println("STOMP op " + incomingOp.getKind() + " " + incomingOp.getType());
         String current = redis.opsForValue().get(key);
         if (current == null) {
-            current = WorkspaceDefaults.forType(incomingOp.getType());
+            current = files.findByProject_IdAndLanguage(projectId, incomingOp.getType())
+                .map(file -> file.getContent())
+                .orElseGet(() -> WorkspaceDefaults.forType(incomingOp.getType()));
         }
         // check for insert collision and transform incoming operation index is needed
         // get the file type for the incoming operation
@@ -61,7 +70,13 @@ public class CodeEditorController {
         toApply.setBaseRevision(incomingOp.getBaseRevision());
         toApply.setRevision(newRevision);
         // set the correct character indices in the file string in redis cache
-        redis.opsForValue().set(key, applyOp(current, toApply));
+        String updatedCode = applyOp(current, toApply);
+        redis.opsForValue().set(key, updatedCode);
+        files.findByProject_IdAndLanguage(projectId, incomingOp.getType())
+        .ifPresent(file -> {
+            file.setContent(updatedCode);
+            files.save(file);
+        });
         log.add(toApply);
         return toApply;
     }

@@ -139,15 +139,17 @@ export default function CodeEditor() {
     };
 
     useEffect(() => {
-        const socket = new SockJS("http://localhost:8080/cwf-edit");
-
         const client = new Client({
-            webSocketFactory: () => socket,
+            webSocketFactory: () => new SockJS("http://localhost:8080/cwf-edit"),
             debug: (str) => console.log("[STOMP Debug]:", str),
             reconnectDelay: 5000,
             heartbeatIncoming: 4000,
             heartbeatOutgoing: 4000,
+            onStompError: (frame) => console.error("STOMP error", frame),
+            onWebSocketError: (event) => console.error("WebSocket error", event),
+
         });
+
 
         const hydrateFromSnapshot = ( snapshot : {
             html: string;
@@ -196,6 +198,8 @@ export default function CodeEditor() {
         };
 
         let cancelled = false;
+        client.activate();
+        stompClientRef.current = client;
 
         (async () => {
             try {
@@ -208,8 +212,6 @@ export default function CodeEditor() {
             }
             if (!cancelled) {
                 setHydrated(true);
-                client.activate();
-                stompClientRef.current = client;
             }
         })();
 
