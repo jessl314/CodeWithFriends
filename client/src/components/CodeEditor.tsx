@@ -10,6 +10,8 @@ import EditorPane, {
 } from "./EditorPane";
 import { applyOp, transform, type TextOp } from "../types/ops";
 
+const TEST_PROJECT_ID = "c9085c69-11a2-4b4d-9dec-3be302158e3b";
+
 const INITIAL_FILES: WorkspaceFile[] = [
     {
         id: "html",
@@ -197,7 +199,7 @@ export default function CodeEditor() {
 
         (async () => {
             try {
-                const res = await fetch("http://localhost:8080/api/workspace");
+                const res = await fetch(`http://localhost:8080/api/projects/${TEST_PROJECT_ID}/workspace`);
                 if (res.ok && !cancelled) {
                     hydrateFromSnapshot(await res.json());
                 }

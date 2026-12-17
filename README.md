@@ -19,8 +19,13 @@ cd server
 to test multiple tabs copy localhost url in multiple tabs:
 http://localhost:5174/
 
-local postgresql database:
+local postgresql database setup:
 docker compose up -d postgres redis
+docker ps
+
+local postgresql database run:
+docker start cwf-redis
+docker start cwf-postgres
 docker ps
 
 then open pgAdmin to see it running
