@@ -51,6 +51,7 @@ export default function CodeEditor() {
     const filesRef = useRef(files);
 
     const { projectId } = useParams<{ projectId: string }>();
+    const api = import.meta.env.VITE_API_URL;
 
     filesRef.current = files;
 
@@ -143,7 +144,7 @@ export default function CodeEditor() {
 
     useEffect(() => {
         const client = new Client({
-            webSocketFactory: () => new SockJS("http://localhost:8080/cwf-edit"),
+            webSocketFactory: () => new SockJS(`${api}/cwf-edit`),
             debug: (str) => console.log("[STOMP Debug]:", str),
             reconnectDelay: 5000,
             heartbeatIncoming: 4000,
@@ -206,7 +207,7 @@ export default function CodeEditor() {
 
         (async () => {
             try {
-                const res = await fetch(`http://localhost:8080/api/projects/${projectId}/workspace`);
+                const res = await fetch(`${api}/api/projects/${projectId}/workspace`);
                 if (res.ok && !cancelled) {
                     hydrateFromSnapshot(await res.json());
                 }
