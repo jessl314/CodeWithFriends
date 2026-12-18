@@ -31,6 +31,12 @@ docker ps
 then open pgAdmin to see it running
 
 
+demo:
+ssh into ubuntu ec2 instance
+java -jar ~/server-0.0.1-SNAPSHOT.jar
+then can go to the public ip url
+
+
 
 
 # run redis locally

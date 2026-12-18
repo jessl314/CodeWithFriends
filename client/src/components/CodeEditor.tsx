@@ -39,6 +39,12 @@ function joinByLanguage(files: WorkspaceFile[], language: MonacoLanguage) {
         .map((file) => file.content)
         .join("\n");
 }
+function newClientId() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 export default function CodeEditor() {
     const [files, setFiles] = useState<WorkspaceFile[]>(INITIAL_FILES);
@@ -46,7 +52,7 @@ export default function CodeEditor() {
     const [hydrated, setHydrated] = useState(false);
 
     const stompClientRef = useRef<Client | null>(null);
-    const clientIdRef = useRef(crypto.randomUUID());
+    const clientIdRef = useRef(newClientId());
     const isIncomingUpdateRef = useRef(false);
     const filesRef = useRef(files);
 
