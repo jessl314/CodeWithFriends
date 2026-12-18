@@ -9,8 +9,8 @@ import EditorPane, {
     type WorkspaceFile,
 } from "./EditorPane";
 import { applyOp, transform, type TextOp } from "../types/ops";
+import { useParams } from "react-router-dom";
 
-const TEST_PROJECT_ID = "c9085c69-11a2-4b4d-9dec-3be302158e3b";
 
 const INITIAL_FILES: WorkspaceFile[] = [
     {
@@ -49,6 +49,9 @@ export default function CodeEditor() {
     const clientIdRef = useRef(crypto.randomUUID());
     const isIncomingUpdateRef = useRef(false);
     const filesRef = useRef(files);
+
+    const { projectId } = useParams<{ projectId: string }>();
+
     filesRef.current = files;
 
     // creates real objects in memory that are used by reference here
@@ -77,7 +80,7 @@ export default function CodeEditor() {
         if (isIncomingUpdateRef.current) return;
         if (!stompClientRef.current?.connected) return;
         stompClientRef.current.publish({
-            destination: `/app/project/${TEST_PROJECT_ID}/update-code`,
+            destination: `/app/project/${projectId}/update-code`,
             body: JSON.stringify(op),
         });
         pendingOpsRef.current.push(op)
@@ -181,7 +184,7 @@ export default function CodeEditor() {
 
         client.onConnect = () => {
             console.log("Connected to Spring Boot WebSockets!");
-            client.subscribe(`/topic/project/${TEST_PROJECT_ID}`, (message) => {
+            client.subscribe(`/topic/project/${projectId}`, (message) => {
                 if (!message.body) return;
                 const op: TextOp = JSON.parse(message.body);
                 // if server sent a new version for file op.type, save it else leave the old revision number
@@ -203,7 +206,7 @@ export default function CodeEditor() {
 
         (async () => {
             try {
-                const res = await fetch(`http://localhost:8080/api/projects/${TEST_PROJECT_ID}/workspace`);
+                const res = await fetch(`http://localhost:8080/api/projects/${projectId}/workspace`);
                 if (res.ok && !cancelled) {
                     hydrateFromSnapshot(await res.json());
                 }
