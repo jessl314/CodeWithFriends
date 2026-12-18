@@ -134,10 +134,17 @@ export default function CodeEditor() {
     const applyRemoteOp = (op: TextOp) => {
         if (op.kind !== "insert" && op.kind !== "delete") return;
         let toApply = op;
+        const nextPending: TextOp[] = [];
         for (const pending of pendingOpsRef.current) {
-            if (pending.type !== op.type) continue;
+            if (pending.type !== op.type) {
+                nextPending.push(pending);
+                continue;
+            }
+            const updatedPending = transform(pending, toApply);
             toApply = transform(toApply, pending);
+            nextPending.push(updatedPending);
         }
+        pendingOpsRef.current = nextPending;
         // find the file, and update the contents with the remote operation
         isIncomingUpdateRef.current = true;
         const current =
@@ -199,6 +206,11 @@ export default function CodeEditor() {
                 // if this is the client's own message, remove from pending operations
                 if (op.senderId === clientIdRef.current) {
                     pendingOpsRef.current.shift();
+                    // transform leftover pending operations against operation server just committed
+                    // so no stale indexes
+                    pendingOpsRef.current = pendingOpsRef.current.map((p) =>
+                        p.type === op.type ? transform(p, op) : p
+                    );
                     return;
                 }
                 // the operation comes from another user

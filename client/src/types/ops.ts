@@ -118,5 +118,8 @@ export function transform(incoming: TextOp, against: TextOp): TextOp {
     if (incoming.kind === "delete" && against.kind === "insert") {
         return transformDeleteInsert(incoming, against);
     }
+    if (incoming.kind === "delete" && against.kind === "delete") {
+        return transformDeleteDelete(incoming, against);
+    }
     return incoming;
 }
